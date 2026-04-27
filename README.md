@@ -50,7 +50,7 @@ ollama pull qwen3:8b
 ### Python backend (ai_chat only)
 
 ```bash
-uv venv
+uv venv --python 3,12 --seed
 uv pip install langchain \
                langchain-community \
                langchain-text-splitters \
