@@ -1,0 +1,28 @@
+[project]
+name = "ai-dev-scripted-tools"
+version = "0.1.0"
+description = "Local AI-powered dev workflow tools — code review, commits, PR summaries, RAG Q&A"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+
+dependencies = [
+    "langchain>=0.3.0",
+    "langchain-community>=0.3.0",
+    "langchain-core>=0.3.0",
+    "langchain-text-splitters>=0.3.0",
+    "chromadb>=0.5.0",
+    "gpt4all>=2.6.0",
+    "pypdf>=4.0.0",
+    "unstructured>=0.14.0",
+]
+
+[project.urls]
+Repository = "https://github.com/jspractice-1480122229/ai-dev-scripted-tools"
+
+[tool.uv]
+dev-dependencies = []
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

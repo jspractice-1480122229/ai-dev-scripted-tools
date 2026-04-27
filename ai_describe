@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# ai_describe — describe an image using a local vision model
+# Usage: bash ai_describe [image_path]
+
+set -eo pipefail
+
+OLLAMA_HOST="${OLLAMA_HOST:-http://localhost:11434}"
+AI_VISION_MODEL="${AI_VISION_MODEL:-qwen3.5:4b}"
+
+for bin in jq curl base64; do
+  command -v "$bin" >/dev/null || { echo "ERROR: '$bin' not found."; exit 1; }
+done
+
+if [ -n "$1" ]; then
+  selected_image="$1"
+  [ -f "$selected_image" ] || { echo "ERROR: File not found: $selected_image"; exit 1; }
+else
+  images=()
+  while IFS= read -r -d '' file; do
+    images+=("$file")
+  done < <(find . -maxdepth 1 -type f \( \
+    -iname "*.jpg" -o -iname "*.jpeg" -o \
+    -iname "*.png" -o -iname "*.webp" -o \
+    -iname "*.gif" \) -print0 | sort -z)
+
+  if [ ${#images[@]} -eq 0 ]; then
+    echo "No images found in current directory."
+    exit 1
+  fi
+
+  echo "Images in current directory:"
+  for ((i=0; i<${#images[@]}; i++)); do
+    echo "$((i+1)): ${images[$i]}"
+  done
+
+  read -rp "Select image number: " choice
+
+  if ! [[ "$choice" =~ ^[0-9]+$ ]] || [ "$choice" -lt 1 ] || [ "$choice" -gt ${#images[@]} ]; then
+    echo "Invalid choice."
+    exit 1
+  fi
+
+  selected_image="${images[$((choice-1))]}"
+fi
+
+echo "==> Describing: $selected_image"
+
+image_b64=$(base64 -w 0 "$selected_image")
+
+curl -s "$OLLAMA_HOST/api/generate" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n \
+    --arg model "$AI_VISION_MODEL" \
+    --arg image "$image_b64" \
+    '{
+      model: $model,
+      prompt: "Describe what is in this image in detail.",
+      images: [$image],
+      stream: false
+    }')" \
+  | jq -r '.response'

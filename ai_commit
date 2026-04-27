@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# ai_commit — generate a conventional commit message from staged git diff
+# Usage: bash ai_commit
+
+set -eo pipefail
+
+OLLAMA_HOST="${OLLAMA_HOST:-http://localhost:11434}"
+AI_CODE_MODEL="${AI_CODE_MODEL:-qwen2.5-coder:7b}"
+
+diff=$(git diff --cached)
+
+if [ -z "$diff" ]; then
+  echo "ERROR: No staged changes found. Run 'git add' first."
+  exit 1
+fi
+
+# Truncate diff to avoid blowing the context window
+max_chars=8000
+if [ ${#diff} -gt $max_chars ]; then
+  echo "WARNING: Diff truncated to ${max_chars} chars."
+  diff="${diff:0:$max_chars}"
+fi
+
+prompt="You are a senior engineer writing a git commit message.
+Given the following staged diff, suggest a single commit message.
+Follow conventional commit style: <type>[optional scope]: <description>
+Types: feat, fix, docs, style, refactor, test, chore
+Use active voice. Be concise. Output only the commit message, nothing else.
+
+Diff:
+$diff"
+
+echo "==> Generating commit message using $AI_CODE_MODEL..."
+curl -s "$OLLAMA_HOST/api/generate" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n \
+    --arg model "$AI_CODE_MODEL" \
+    --arg prompt "$prompt" \
+    '{model: $model, prompt: $prompt, stream: false}')" \
+  | jq -r '.response'

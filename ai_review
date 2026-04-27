@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# ai_review — AI code review for specified file patterns
+# Usage: bash ai_review "*.py" "*.js"
+
+set -eo pipefail
+
+OLLAMA_HOST="${OLLAMA_HOST:-http://localhost:11434}"
+AI_CODE_MODEL="${AI_CODE_MODEL:-qwen2.5-coder:7b}"
+
+file_formats=("$@")
+
+if [ ${#file_formats[@]} -eq 0 ]; then
+  echo "Usage: bash ai_review <file_pattern> [file_pattern...]"
+  echo "Example: bash ai_review '*.py' '*.js'"
+  exit 1
+fi
+
+for bin in jq curl; do
+  command -v "$bin" >/dev/null || { echo "ERROR: '$bin' not found. Please install it."; exit 1; }
+done
+
+current_date=$(date +%Y-%m-%d)
+review_file="review-${current_date}.md"
+echo "# AI Code Review — $current_date" > "$review_file"
+echo "" >> "$review_file"
+
+review_file_content() {
+  local file="$1"
+  local content
+  content=$(cat "$file")
+
+  if [ -z "$content" ]; then
+    echo "Skipping empty file: $file"
+    return
+  fi
+
+  # Truncate large files
+  max_chars=8000
+  if [ ${#content} -gt $max_chars ]; then
+    echo "WARNING: $file truncated to ${max_chars} chars."
+    content="${content:0:$max_chars}"
+  fi
+
+  local prompt="You are a senior engineer reviewing code.
+Review the following code and provide:
+1. Suggestions for improvement
+2. Coding best practices violations
+3. Readability and maintainability improvements
+4. Any code smells or anti-patterns
+5. Concrete code examples for your suggestions
+
+If the file needs no changes, say 'No changes needed.'
+Respond in markdown format.
+
+File: $file
+\`\`\`
+$content
+\`\`\`"
+
+  echo "==> Reviewing $file..."
+  local response
+  response=$(curl -s "$OLLAMA_HOST/api/generate" \
+    -H "Content-Type: application/json" \
+    -d "$(jq -n \
+      --arg model "$AI_CODE_MODEL" \
+      --arg prompt "$prompt" \
+      '{model: $model, prompt: $prompt, stream: false}')" \
+    | jq -r '.response')
+
+  printf "## %s\n\n%s\n\n---\n\n" "$file" "$response" >> "$review_file"
+}
+
+for pattern in "${file_formats[@]}"; do
+  while IFS= read -r -d '' file; do
+    review_file_content "$file"
+  done < <(find . -type f -name "$pattern" -print0)
+done
+
+echo ""
+echo "==> Review complete. Saved to: $review_file"

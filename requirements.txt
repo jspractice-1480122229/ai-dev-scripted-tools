@@ -1,0 +1,13 @@
+# requirements.txt — minimum versions for ai-dev-scripted-tools (backend/ai_chat.py)
+# Generated: 2026-04-26
+# Preferred install method: uv (see pyproject.toml)
+# Fallback: pip install -r requirements.txt
+
+langchain>=0.3.0
+langchain-community>=0.3.0
+langchain-core>=0.3.0
+langchain-text-splitters>=0.3.0
+chromadb>=0.5.0
+gpt4all>=2.6.0
+pypdf>=4.0.0
+unstructured>=0.14.0

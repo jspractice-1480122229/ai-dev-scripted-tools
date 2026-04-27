@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# ai_readme — generate a README for the current or specified directory
+# Usage: bash ai_readme [directory]
+
+set -eo pipefail
+
+OLLAMA_HOST="${OLLAMA_HOST:-http://localhost:11434}"
+AI_README_MODEL="${AI_README_MODEL:-qwen2.5-coder:3b}"
+
+command -v readmeai >/dev/null || { echo "ERROR: 'readmeai' not found. Run: pip install readmeai"; exit 1; }
+
+dir="${1:-$(pwd)}"
+
+if [ ! -d "$dir" ]; then
+  echo "ERROR: Directory not found: $dir"
+  exit 1
+fi
+
+echo "==> Generating README for: $dir"
+echo "==> Model: $AI_README_MODEL @ $OLLAMA_HOST"
+
+readmeai \
+  --repository "$dir" \
+  --api ollama \
+  --base-url "$OLLAMA_HOST" \
+  --model "$AI_README_MODEL" \
+  --emojis rainbow \
+  --badge-style flat-square \
+  --context-window 8192 \
+  --rate-limit 2
